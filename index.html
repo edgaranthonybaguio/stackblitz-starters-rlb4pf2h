@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Worker Management System</title>
+
+    <style>
+      body {
+        font-family: Arial;
+        background: #f4f4f4;
+        padding: 20px;
+      }
+
+      h1 {
+        text-align: center;
+      }
+
+      input,
+      button {
+        padding: 8px;
+        margin: 5px;
+      }
+
+      .section {
+        background: white;
+        padding: 15px;
+        margin-bottom: 15px;
+        border-radius: 8px;
+      }
+
+      table {
+        width: 100%;
+        background: white;
+        border-collapse: collapse;
+        margin-top: 10px;
+      }
+
+      th,
+      td {
+        border: 1px solid #ddd;
+        padding: 10px;
+      }
+
+      th {
+        background: #333;
+        color: white;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      .card {
+        background: #fff;
+        padding: 10px;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>👷 Worker Management System</h1>
+
+    <!-- ADD -->
+    <div class="section">
+      <h2>Add Worker</h2>
+      <input id="name" placeholder="Name" />
+      <input id="role" placeholder="Role" />
+      <input id="site" placeholder="Site" />
+      <input id="experience" placeholder="Experience" />
+      <input id="status" placeholder="Status (Active/Inactive)" />
+      <button onclick="addWorker()">Add</button>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="section">
+      <h2>Search Worker</h2>
+      <input id="search" placeholder="Search name / role / site" />
+      <button onclick="searchWorker()">Search</button>
+    </div>
+
+    <!-- FILTER -->
+    <div class="section">
+      <h2>Filter by Site</h2>
+      <input id="siteFilter" placeholder="Enter site" />
+      <button onclick="filterSite()">Filter</button>
+    </div>
+
+    <!-- STATS -->
+    <div class="section">
+      <h2>Stats</h2>
+      <button onclick="loadStats()">Load Stats</button>
+      <div id="stats"></div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="section">
+      <h2>Workers List</h2>
+      <button onclick="loadWorkers()">Refresh</button>
+
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Site</th>
+            <th>Exp</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+
+        <tbody id="workerTable"></tbody>
+      </table>
+    </div>
+
+    <script>
+      const API = 'http://localhost:3000/workers';
+
+      /* =========================
+   LOAD ALL
+========================= */
+      async function loadWorkers() {
+        const res = await fetch(API);
+        const data = await res.json();
+        renderTable(data);
+      }
+
+      /* =========================
+   ADD WORKER
+========================= */
+      async function addWorker() {
+        const worker = {
+          name: document.getElementById('name').value.trim(),
+          role: document.getElementById('role').value.trim(),
+          site: document.getElementById('site').value.trim(),
+          experience: document.getElementById('experience').value.trim(),
+          status: document.getElementById('status').value.trim(),
+        };
+
+        if (
+          !worker.name ||
+          !worker.role ||
+          !worker.site ||
+          !worker.experience ||
+          !worker.status
+        ) {
+          alert('Please fill all fields');
+          return;
+        }
+
+        await fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(worker),
+        });
+
+        clearInputs();
+        loadWorkers();
+      }
+
+      /* =========================
+   SEARCH (FIXED)
+========================= */
+      async function searchWorker() {
+        const q = document.getElementById('search').value.trim();
+
+        const res = await fetch(`${API}/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+
+        renderTable(data);
+      }
+
+      /* =========================
+   FILTER (FIXED)
+========================= */
+      async function filterSite() {
+        const site = document.getElementById('siteFilter').value.trim();
+
+        const res = await fetch(`${API}/site/${encodeURIComponent(site)}`);
+        const data = await res.json();
+
+        renderTable(data);
+      }
+
+      /* =========================
+   STATS (FIXED)
+========================= */
+      async function loadStats() {
+        const res = await fetch(`${API}/stats`);
+        const data = await res.json();
+
+        stats.innerHTML = `
+    <div class="card">
+      <b>Total:</b> ${data.totalWorkers}<br>
+      <b>Active:</b> ${data.activeWorkers}<br>
+      <b>Inactive:</b> ${data.inactiveWorkers}
+    </div>
+  `;
+      }
+
+      /* =========================
+   DELETE
+========================= */
+      async function deleteWorker(id) {
+        await fetch(`${API}/${id}`, { method: 'DELETE' });
+        loadWorkers();
+      }
+
+      /* =========================
+   TOGGLE STATUS
+========================= */
+      async function toggleStatus(id, status) {
+        const newStatus = status === 'Active' ? 'Inactive' : 'Active';
+
+        await fetch(`${API}/${id}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: newStatus }),
+        });
+
+        loadWorkers();
+      }
+
+      /* =========================
+   RENDER TABLE
+========================= */
+      function renderTable(data) {
+        const table = document.getElementById('workerTable');
+        table.innerHTML = '';
+
+        data.forEach((w) => {
+          table.innerHTML += `
+      <tr>
+        <td>${w.id}</td>
+        <td>${w.name}</td>
+        <td>${w.role}</td>
+        <td>${w.site}</td>
+        <td>${w.experience}</td>
+        <td>${w.status}</td>
+        <td>
+          <button onclick="toggleStatus(${w.id}, '${w.status}')">Toggle</button>
+          <button onclick="deleteWorker(${w.id})">Delete</button>
+        </td>
+      </tr>
+    `;
+        });
+      }
+
+      /* =========================
+   CLEAR INPUTS
+========================= */
+      function clearInputs() {
+        document.getElementById('name').value = '';
+        document.getElementById('role').value = '';
+        document.getElementById('site').value = '';
+        document.getElementById('experience').value = '';
+        document.getElementById('status').value = '';
+      }
+
+      /* INIT */
+      loadWorkers();
+    </script>
+  </body>
+</html>
